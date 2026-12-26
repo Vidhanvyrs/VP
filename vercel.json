@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
-  "git": {"deploymentEnabled": {"vidhan-store-v8": false}}
+  "git": {
+    "deploymentEnabled": {
+      "vidhan-store-v8": false,
+      "master": false
+    }
+  }
 }

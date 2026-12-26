@@ -1,6 +1,6 @@
 # Vidhan Publicity | Online product catalogue
 
-This branch is the upgraded Vidhan Publicity shopping and management website. The original website is preserved on `master`. This branch includes the current storefront design, 18 starter products with images, product detail pages, the quote bag and product-specific WhatsApp enquiries. It also contains the improved admin catalogue editor, website content manager, staff roles and anonymous website analytics.
+This branch is the upgraded Vidhan Publicity shopping and management website. This is the new default website on `master`. The previous website is preserved in Git history and the tag `legacy-website-2026-12-26`. This branch includes the current storefront design, 18 starter products with images, product detail pages, the quote bag and product-specific WhatsApp enquiries. It also contains the improved admin catalogue editor, website content manager, staff roles and anonymous website analytics.
 
 ## Quick local preview
 
@@ -18,14 +18,14 @@ Open http://127.0.0.1:4173 and /admin/ to preview. **This development-only previ
 
 The original prototype used platform-specific identity, database and file storage. This branch retains its website features and layouts while replacing those bindings with Vercel-compatible equivalents. It has been tested locally, not deployed to a live Vercel project.
 
-1. Clone this branch (`git clone --branch vidhan-store-v8 https://github.com/Vidhanvyrs/VP.git`).
+1. Clone the default branch (`git clone https://github.com/Vidhanvyrs/VP.git`).
 2. Create a separate **Turso** SQLite database; get its database URL and an auth token.
 3. Create a **private Vercel Blob** store and connect it to the new Vercel project. Allow the recommended OIDC connection, or supply `BLOB_READ_WRITE_TOKEN` for private storage. Never use a public Blob store for drafts.
 4. In Google Cloud Console configure the OAuth consent screen, create a web-application OAuth client, and register the exact redirect URL `https://YOUR-VERCEL-DOMAIN/auth/callback`. Only verified Gmail or Google Workspace identities can sign in. Add your owner account and any staff as OAuth test users if the app is still in testing mode.
 5. In a local `.env.local` and Vercel Project Settings > Environment Variables, configure the values below. Keep all credentials outside Git. Generate a strong session secret using `openssl rand -hex 32`.
 6. With the local `.env.local` configured for the intended database, run `npm ci && npm run db:migrate`. The migration command creates the required tables without deleting existing records. This is a deliberate separate command, not run on every request.
-7. Import the repository as a **new Vercel project**, or link the checked-out branch via `vercel link`. Use root directory `.`, Node.js 22, Express framework detection and the existing build command `npm run build`. Do not switch the current live project's production branch until the new site has been tested. The Express entry point is `src/index.js`.
-8. Automatic Git deployments for this holding branch are disabled in `vercel.json` to avoid triggering a preview while the code is being parked. To deploy deliberately, use a manual Vercel deployment or remove the branch-specific exclusion when ready. Test on a protected preview/staging URL before promoting the new project. Set `APP_ORIGIN` and the Google callback for that exact URL.
+7. Import the repository as a **new Vercel project**, or link the checked-out branch via `vercel link`. Use root directory `.`, Node.js 22, Express framework detection and the existing build command `npm run build`. Do not replace the currently live deployment until the new site has been tested. The Express entry point is `src/index.js`.
+8. Automatic Git deployments on `master` and `vidhan-store-v8` are temporarily disabled in `vercel.json` so the current live site is not replaced before its database, storage and OAuth are configured. To deploy deliberately, create and verify a manual Vercel deployment, then re-enable automatic builds when ready. Test on a protected preview/staging URL before promoting the new project. Set `APP_ORIGIN` and the Google callback for that exact URL.
 9. Open `/admin/` and click **Sign in with Google** using `ADMIN_OWNER_EMAIL`; the owner can grant staff access in Team access. Check product editing, hiding, uploads, content preview and saves, analytics, and WhatsApp links before launch.
 
 ### Environment variables
