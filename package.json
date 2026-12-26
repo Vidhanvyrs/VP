@@ -1,0 +1,19 @@
+{
+  "name": "vidhan-publicity-store",
+  "private": true,
+  "type": "module",
+  "engines": {"node": "22.x"},
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node scripts/dev.mjs",
+    "test": "npm run build && node scripts/test-worker.mjs && node --test scripts/test-vercel.mjs",
+    "start": "node src/index.js",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.15.15",
+    "@vercel/blob": "^2.0.0",
+    "express": "^5.1.0",
+    "google-auth-library": "^10.5.0"
+  }
+}
