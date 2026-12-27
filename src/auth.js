@@ -1,6 +1,6 @@
 import {createHmac,randomBytes,createHash,timingSafeEqual,pbkdf2} from 'node:crypto';
 import {promisify} from 'node:util';
-const derive=promisify(pbkdf2),cookieName='__Host-vp_session',rounds=600000;
+const derive=promisify(pbkdf2),cookieName='__Host-vp_session',csrfName='__Host-vp_csrf',rounds=600000;
 const newVersion=()=>randomBytes(6).readUIntBE(0,6);
 const norm=v=>String(v??'').trim().toLowerCase();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -10,8 +10,8 @@ const safeEqual=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));
 export function seal(data,secret){const payload=Buffer.from(JSON.stringify(data)).toString('base64url');return payload+'.'+MAC(payload,secret);}
 export function unseal(value,secret){if(!value||!secret||value.length>6000)return null;const parts=value.split('.');if(parts.length!==2||!safeEqual(MAC(parts[0],secret),parts[1]))return null;try{const data=JSON.parse(Buffer.from(parts[0],'base64url').toString());return Number.isFinite(data.exp)&&data.exp>Date.now()?data:null;}catch{return null;}}
 const readCookie=(req,name)=>req.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1);
-const cookie=(value,maxAge)=>cookieName+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+maxAge;
-const common={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
+const cookie=(value,maxAge,name=cookieName)=>name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+maxAge;
+const common={'Cache-Control':'no-store','Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
 const redirect=(url,cookies=[])=>{const h=new Headers({...common,Location:url});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h});};
 function configuration(config){const {APP_ORIGIN,SESSION_SECRET,ADMIN_OWNER_EMAIL,ADMIN_SETUP_TOKEN_HASH}=config;let origin;try{const u=new URL(APP_ORIGIN);if(u.protocol==='https:'&&u.origin===APP_ORIGIN)origin=u.origin;}catch{}if(!origin||!SESSION_SECRET||Buffer.byteLength(SESSION_SECRET)<32||!ADMIN_OWNER_EMAIL)return null;return {origin,secret:SESSION_SECRET,owner:norm(ADMIN_OWNER_EMAIL),setupHash:ADMIN_SETUP_TOKEN_HASH||''};}
 function session(req,c){if(!c||new URL(req.url).origin!==c.origin)return null;const s=unseal(readCookie(req,cookieName),c.secret);return s?.type==='password-session'&&typeof s.email==='string'&&Number.isInteger(s.version)?s:null;}
@@ -36,7 +36,29 @@ function loginPage(setup,status=200,message=''){return formPage('Admin sign in',
 function setupPage(status=200,message=''){return formPage('Set up owner account','Enter your one-time setup code, then choose a private password.',form('/auth/setup',emailField+field('One-time setup code','code','password','autocomplete="one-time-code" maxlength="128"')+newFields,'Create password'),status,message);}
 function passwordsPage(user,status=200,message=''){const personal=form('/auth/password',oldField+newFields,'Change my password');const staff=user.owner?'<h2>Staff passwords</h2><p>First grant staff admin access in the Team access tab. Then securely set or reset their separate password here.</p>'+form('/auth/team',emailField+oldField+newFields,'Set staff password'):'';return formPage('Manage passwords','Choose a unique password for your shop. Never share your own password with staff.',personal+staff,status,message);}
 async function readForm(req){if(!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return null;if(Number(req.headers.get('content-length')||0)>4096)return null;const body=await req.text();if(body.length>4096)return null;return new URLSearchParams(body);}
+// Each server-rendered auth form carries a same-host CSRF proof. Browser
+// privacy settings can omit Origin or serialize it as null on form submissions.
+function validCsrf(req,c,data){
+ const raw=readCookie(req,csrfName),proof=unseal(raw,c.secret),submitted=data?.get('_csrf');
+ return !!(proof?.type==='csrf'&&typeof proof.nonce==='string'&&submitted&&safeEqual(raw,submitted));
+}
 export async function authRoute(req,DB,config=process.env){
+ const response=await authRouteInternal(req,DB,config);
+ const c=configuration(config);
+ if(!c||new URL(req.url).origin!==c.origin||!response.headers.get('content-type')?.includes('text/html'))return response;
+ let html=await response.text();
+ const headers=new Headers(response.headers);
+ if(html.includes('<form method="post"')){
+   let token=readCookie(req,csrfName);let proof=unseal(token,c.secret);
+   if(proof?.type!=='csrf'||proof.exp<Date.now()+60000){
+     token=seal({type:'csrf',nonce:randomBytes(24).toString('base64url'),exp:Date.now()+3600000},c.secret);
+     headers.append('Set-Cookie',cookie(token,3600,csrfName));
+   }
+   html=html.replace(/<form method="post" action="[^"]+">/g,tag=>tag+'<input type="hidden" name="_csrf" value="'+esc(token)+'">');
+ }
+ return new Response(html,{status:response.status,headers});
+}
+async function authRouteInternal(req,DB,config=process.env){
  const url=new URL(req.url),path=url.pathname.replace(/\/$/,'');const c=configuration(config);
  if(!c||!DB)return formPage('Admin setup pending','Administrator sign-in is not configured yet.', '',503);
  if(url.origin!==c.origin)return formPage('Use the configured website address','Open your configured production website for administrator sign-in.','',400);
@@ -45,12 +67,19 @@ export async function authRoute(req,DB,config=process.env){
  if(path==='/auth/login'&&req.method==='GET')return loginPage(await setupAvailable());
  if(path==='/auth/setup'&&req.method==='GET')return await setupAvailable()?setupPage():formPage('Owner account already configured','Sign in with your existing password.', '<div class="links"><a href="/auth/login">Sign in</a></div>',403);
  if(path==='/auth/password'&&req.method==='GET'){const user=await resolveIdentity(req,DB,config);return user?passwordsPage(user):redirect('/auth/login');}
+ if(path==='/auth/logout'&&req.method==='GET')return formPage('Sign out','End this administration session.',form('/auth/logout','','Sign out'));
  if(req.method!=='POST')return formPage('Page not found','Return to your website.','',404);
- // Require browser same-origin form submissions; the session cookie is host-only and secure.
- if(req.headers.get('origin')!==c.origin||['cross-site','same-site'].includes(req.headers.get('sec-fetch-site')))return formPage('Request blocked','Open the page and try again.','',403);
+ // An explicit wrong Origin or cross-site Fetch Metadata is always rejected.
+ // For privacy browsers omitting Origin, require the signed form proof AND its
+ // same-host HttpOnly cookie, rather than weakening the actual CSRF protection.
+ const origin=req.headers.get('origin'),site=req.headers.get('sec-fetch-site');
+ const blocked=()=>formPage('Request blocked','Please open a fresh sign-in page and try again.','<div class="links"><a href="/auth/login">Open sign-in page</a></div>',403);
+ if(['cross-site','same-site'].includes(site)||(origin&&origin!=='null'&&origin!==c.origin))return blocked();
+ if(!['/auth/login','/auth/setup','/auth/password','/auth/team','/auth/logout'].includes(path))return formPage('Page not found','Return to your website.','',404);
+ const data=await readForm(req);
+ if(origin!==c.origin&&!validCsrf(req,c,data))return blocked();
  if(path==='/auth/logout')return redirect('/',[cookie('',0)]);
- if(!['/auth/login','/auth/setup','/auth/password','/auth/team'].includes(path))return formPage('Page not found','Return to your website.','',404);
- const data=await readForm(req);if(!data)return formPage('Invalid request','Please try again.','',400);
+ if(!data)return formPage('Invalid request','Please try again.','',400);
  const email=norm(data.get('email')),password=data.get('password')||'',confirm=data.get('confirm')||'';
  if(!await rate(DB,'global-auth',300,100))return formPage('Try again later','Too many requests. Wait a few minutes.','',429);
  if(path==='/auth/setup'){

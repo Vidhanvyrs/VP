@@ -43,6 +43,16 @@ test('actual HTTP bridge: owner setup, password sign-in, private admin, staff ro
   assert.equal((await post('/auth/login',{email:owner,password:'wrong'})).status,401);
   assert.equal((await get('/admin/',{headers:{cookie:ownerCookie+'x'}})).status,403);
   const signIn=await post('/auth/login',{email:owner,password});assert.equal(signIn.status,303);
+  const csrfForm=await get('/auth/login');const csrfHTML=await csrfForm.text();const csrfToken=csrfHTML.match(/name="_csrf" value="([^"]+)"/)[1];const csrfCookie=cookieFor(csrfForm);
+  assert(csrfCookie.startsWith('__Host-vp_csrf='));
+  const noOrigin={method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',cookie:csrfCookie,'sec-fetch-site':'same-origin'},body:new URLSearchParams({email:owner,password,_csrf:csrfToken})};
+  assert.equal((await get('/auth/login',noOrigin)).status,303);
+  const nullOrigin={...noOrigin,headers:{...noOrigin.headers,origin:'null'},body:new URLSearchParams({email:owner,password,_csrf:csrfToken})};
+  assert.equal((await get('/auth/login',nullOrigin)).status,303);
+  assert.equal((await get('/auth/login',{...nullOrigin,headers:{...nullOrigin.headers,'sec-fetch-site':'cross-site'}})).status,403);
+  assert.equal((await get('/auth/login',{...nullOrigin,headers:{...nullOrigin.headers,cookie:''}})).status,403);
+  assert.equal((await get('/auth/login',{...nullOrigin,body:new URLSearchParams({email:owner,password,_csrf:'forged'})})).status,403);
+
   const admin=await get('/admin/',{headers:{cookie:ownerCookie}});assert.equal(admin.status,200);assert((await admin.text()).includes('Website content manager'));
   const boot=await get('/api/admin/bootstrap',{headers:{cookie:ownerCookie}});assert.equal(boot.status,200);assert.equal((await boot.json()).products.length,18);
   const form=new FormData();form.append('image',new Blob([readFileSync('web/assets/vp-logo.png')],{type:'image/png'}),'image.png');
