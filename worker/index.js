@@ -130,9 +130,9 @@ async function handleAdmin(req,env,path){
  if(path==='/api/admin/staff'&&method==='POST'){
    if(!user.owner)throw new HttpError(403,'Only the owner may manage administrators.');
    const input=await readJSON(req),email=normalEmail(input.email);
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new HttpError(400,'Enter a valid Google account email.');
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new HttpError(400,'Enter a valid email address email.');
    if(email===user.email)throw new HttpError(400,'This account is already the owner.');
-   if(input.action==='remove'){await env.DB.prepare('DELETE FROM store_admins WHERE email=?').bind(email).run();await audit(env,user,'Removed staff access',null,email);}
+   if(input.action==='remove'){await env.DB.prepare('DELETE FROM store_admins WHERE email=?').bind(email).run();await env.DB.prepare('DELETE FROM admin_credentials WHERE email=?').bind(email).run();await audit(env,user,'Removed staff access',null,email);}
    else if(input.action==='add'){await env.DB.prepare('INSERT OR IGNORE INTO store_admins(email) VALUES (?)').bind(email).run();await audit(env,user,'Granted staff access',null,email);}
    else throw new HttpError(400,'Invalid staff action.');
    return jres({staff:(await env.DB.prepare('SELECT email,created_at FROM store_admins ORDER BY email').all()).results});
@@ -167,7 +167,7 @@ function renderDetail(p,ps,isAdmin){
  let page=PAGES.detail.replace(/<title>[\s\S]*?<\/title>/,'<title>'+esc(p.name)+' | Vidhan Publicity</title>').replace(/<meta name="description" content="[^"]*">/,'<meta name="description" content="'+esc(p.description)+'">').replace(/<main id="main"[^>]*>[\s\S]*?<\/main>/,()=>body);
  return addAdminNav(page,isAdmin);
 }
-function basicPage(title,description,signIn=false){return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+esc(title)+' | Vidhan Publicity</title><link rel="stylesheet" href="/assets/base.css"><link rel="stylesheet" href="/assets/store.css"></head><body><main class="wrap" style="padding:90px 0"><div class="empty-state"><h2>'+esc(title)+'</h2><p>'+esc(description)+'</p>'+(signIn?'<a class="btn" href="/auth/login" target="_top">Sign in with Google</a> ':'')+'<a class="btn light" href="/product/">Return to shop</a></div></main></body></html>';}
+function basicPage(title,description,signIn=false){return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+esc(title)+' | Vidhan Publicity</title><link rel="stylesheet" href="/assets/base.css"><link rel="stylesheet" href="/assets/store.css"></head><body><main class="wrap" style="padding:90px 0"><div class="empty-state"><h2>'+esc(title)+'</h2><p>'+esc(description)+'</p>'+(signIn?'<a class="btn" href="/auth/login" target="_top">Sign in to admin</a> ':'')+'<a class="btn light" href="/product/">Return to shop</a></div></main></body></html>';}
 async function workerFetch(req,env){
  const url=new URL(req.url),path=url.pathname.replace(/\/$/,'')||'/';
  if(path.startsWith('/api/admin/'))return env.CATALOG_ONLY?jres({error:'Administrator setup is pending. The customer catalogue is available.'},503):handleAdmin(req,env,path);
@@ -191,7 +191,7 @@ async function workerFetch(req,env){
  if(req.method!=='GET'&&req.method!=='HEAD')throw new HttpError(405,'Method not allowed.');
  if(path==='/admin'){
    if(env.CATALOG_ONLY)return htmlRes(basicPage('Admin setup pending','The customer catalogue is live. Product editing, media uploads and analytics will be enabled once the database and secure sign-in are configured.'),503);
-   const user=await adminIdentity(req,env);if(!user)return htmlRes(identity(req,env)?basicPage('Access restricted','Only authorised Vidhan Publicity administrators can manage the catalogue.'):basicPage('Administrator sign-in','Sign in with your authorised Google account.',true),403);
+   const user=await adminIdentity(req,env);if(!user)return htmlRes(identity(req,env)?basicPage('Access restricted','Only authorised Vidhan Publicity administrators can manage the catalogue.'):basicPage('Administrator sign-in','Sign in with your authorised email and password.',true),403);
    return htmlRes(PAGES.admin);
  }
  if(path==='/'||path==='/product'||path==='/cart'||/^\/product\/\d+$/.test(path)){

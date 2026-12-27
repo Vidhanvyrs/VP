@@ -2,7 +2,7 @@ import express from 'express';
 import {Readable} from 'node:stream';
 import worker from '../dist/server/index.js';
 import {database,getDatabase,bucket} from './storage.js';
-import {identity,authRoute} from './auth.js';
+import {resolveIdentity,authRoute} from './auth.js';
 let env;
 // Vercel can serve the bundled customer catalogue before durable services are configured.
  // This is never a mock admin or a writable local database.
@@ -10,10 +10,10 @@ export function createEnvironment(config=process.env){
  if(!config.TURSO_DATABASE_URL?.trim()||!config.TURSO_AUTH_TOKEN?.trim()){
    return {CATALOG_ONLY:true,AUTH:()=>null};
  }
- return {DB:database(getDatabase(config)),BUCKET:bucket(),AUTH:req=>identity(req,config)};
+ const DB=database(getDatabase(config));return {DB,BUCKET:bucket(),AUTH:()=>null,RESOLVE_AUTH:req=>resolveIdentity(req,DB,config)};
 }
 function getEnv(){return env??=createEnvironment();}
-export function createApp({environment=getEnv,authenticate=authRoute}={}){
+export function createApp({environment=getEnv,authenticate=(req,runtime)=>authRoute(req,runtime.DB)}={}){
  const app=express();
 app.disable('x-powered-by');
 app.use(async(req,res)=>{
@@ -27,9 +27,11 @@ app.use(async(req,res)=>{
   const init={method:req.method,headers};if(!['GET','HEAD'].includes(req.method)){init.body=Readable.toWeb(req);init.duplex='half';}
   const request=new Request(target,init);
   const runtime=environment();
+  const user=runtime.RESOLVE_AUTH&&!target.pathname.startsWith('/auth/')?await runtime.RESOLVE_AUTH(request):null;
+  const wrapped=runtime.RESOLVE_AUTH?{...runtime,AUTH:()=>user}:runtime;
   const result=target.pathname.startsWith('/auth/')?
-   (runtime.CATALOG_ONLY?new Response('Administrator sign-in will be available after the database is configured. The customer catalogue is available.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}}):await authenticate(request)):
-   await worker.fetch(request,runtime,{});
+   (runtime.CATALOG_ONLY?new Response('Administrator sign-in will be available after the database is configured. The customer catalogue is available.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}}):await authenticate(request,runtime)):
+   await worker.fetch(request,wrapped,{});
   res.status(result.status);for(const [k,v] of result.headers){if(k!=='set-cookie')res.setHeader(k,v);}
   const cookies=result.headers.getSetCookie();if(cookies.length)res.setHeader('Set-Cookie',cookies);
   if(!result.body||req.method==='HEAD')res.end();else Readable.fromWeb(result.body).pipe(res);
