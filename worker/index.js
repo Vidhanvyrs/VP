@@ -25,7 +25,7 @@ async function readJSON(req){
  return value;
 }
 async function catalog(env,all=false){
- const result=await env.DB.prepare('SELECT id,data,state,version,updated_at FROM catalog_edits').all();
+ const result=env.CATALOG_ONLY?{results:[]}:await env.DB.prepare('SELECT id,data,state,version,updated_at FROM catalog_edits').all();
  const map=new Map(BASE_PRODUCTS.map(p=>[p.id,{...p}]));
  for(const row of result.results || []){
    let value;try{value=JSON.parse(row.data)}catch{continue;}
@@ -170,7 +170,7 @@ function renderDetail(p,ps,isAdmin){
 function basicPage(title,description,signIn=false){return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+esc(title)+' | Vidhan Publicity</title><link rel="stylesheet" href="/assets/base.css"><link rel="stylesheet" href="/assets/store.css"></head><body><main class="wrap" style="padding:90px 0"><div class="empty-state"><h2>'+esc(title)+'</h2><p>'+esc(description)+'</p>'+(signIn?'<a class="btn" href="/auth/login" target="_top">Sign in with Google</a> ':'')+'<a class="btn light" href="/product/">Return to shop</a></div></main></body></html>';}
 async function workerFetch(req,env){
  const url=new URL(req.url),path=url.pathname.replace(/\/$/,'')||'/';
- if(path.startsWith('/api/admin/'))return handleAdmin(req,env,path);
+ if(path.startsWith('/api/admin/'))return env.CATALOG_ONLY?jres({error:'Administrator setup is pending. The customer catalogue is available.'},503):handleAdmin(req,env,path);
  if(path==='/api/analytics/event')return recordAnalytics(req,env);
  if(path.startsWith('/media/')){
    if(req.method!=='GET'&&req.method!=='HEAD')throw new HttpError(405,'Method not allowed.');
@@ -190,6 +190,7 @@ async function workerFetch(req,env){
  }
  if(req.method!=='GET'&&req.method!=='HEAD')throw new HttpError(405,'Method not allowed.');
  if(path==='/admin'){
+   if(env.CATALOG_ONLY)return htmlRes(basicPage('Admin setup pending','The customer catalogue is live. Product editing, media uploads and analytics will be enabled once the database and secure sign-in are configured.'),503);
    const user=await adminIdentity(req,env);if(!user)return htmlRes(identity(req,env)?basicPage('Access restricted','Only authorised Vidhan Publicity administrators can manage the catalogue.'):basicPage('Administrator sign-in','Sign in with your authorised Google account.',true),403);
    return htmlRes(PAGES.admin);
  }

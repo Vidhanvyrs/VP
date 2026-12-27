@@ -11,7 +11,7 @@ const DEFAULT_CONTENT = {
 };
 const CONTENT_ID=1;
 async function getContent(env){
- const row=await env.DB.prepare('SELECT data,version,updated_at FROM site_content WHERE id=1').first();
+ const row=env.CATALOG_ONLY?null:await env.DB.prepare('SELECT data,version,updated_at FROM site_content WHERE id=1').first();
  if(!row)return {...DEFAULT_CONTENT,version:0,updatedAt:null};
  let data;try{data=JSON.parse(row.data)}catch{throw new HttpError(500,'Website content could not be loaded.')}
  return {...DEFAULT_CONTENT,...data,version:row.version,updatedAt:row.updated_at};
@@ -99,6 +99,7 @@ function istDay(offset=0){return new Date(Date.now()+19800000-offset*86400000).t
 async function recordAnalytics(req,env){
  if(req.method!=='POST')throw new HttpError(405,'Method not allowed.');
  mutationOrigin(req);
+ if(env.CATALOG_ONLY)return jres({ok:true,recorded:false});
  if(await adminIdentity(req,env))return jres({ok:true,recorded:false});
  if(req.headers.get('Sec-GPC')==='1'||req.headers.get('DNT')==='1')return jres({ok:true,recorded:false});
  const input=await readJSON(req),type=input.type,id=Number(input.productId||0);

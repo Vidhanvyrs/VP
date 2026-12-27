@@ -16,7 +16,7 @@ Open http://127.0.0.1:4173 and /admin/ to preview. **This development-only previ
 
 ## Deploy to Vercel when ready
 
-The original prototype used platform-specific identity, database and file storage. This branch retains its website features and layouts while replacing those bindings with Vercel-compatible equivalents. It has been tested locally, not deployed to a live Vercel project.
+The original prototype used platform-specific identity, database and file storage. This branch retains its website features and layouts while replacing those bindings with Vercel-compatible equivalents. The bundled catalogue works without environment variables. The database and identity configuration below are required for the full admin experience.
 
 1. Clone the default branch (`git clone https://github.com/Vidhanvyrs/VP.git`).
 2. Create a separate **Turso** SQLite database; get its database URL and an auth token.
@@ -25,7 +25,7 @@ The original prototype used platform-specific identity, database and file storag
 5. In a local `.env.local` and Vercel Project Settings > Environment Variables, configure the values below. Keep all credentials outside Git. Generate a strong session secret using `openssl rand -hex 32`.
 6. With the local `.env.local` configured for the intended database, run `npm ci && npm run db:migrate`. The migration command creates the required tables without deleting existing records. This is a deliberate separate command, not run on every request.
 7. Import the repository as a **new Vercel project**, or link the checked-out branch via `vercel link`. Use root directory `.`, Node.js 22, Express framework detection and the existing build command `npm run build`. Do not replace the currently live deployment until the new site has been tested. The Express entry point is `src/index.js`.
-8. Automatic Git deployments on `master` and `vidhan-store-v8` are temporarily disabled in `vercel.json` so the current live site is not replaced before its database, storage and OAuth are configured. To deploy deliberately, create and verify a manual Vercel deployment, then re-enable automatic builds when ready. Test on a protected preview/staging URL before promoting the new project. Set `APP_ORIGIN` and the Google callback for that exact URL.
+8. Automatic Git deployments are enabled on `master`. The storefront can start without database credentials and will serve the bundled 18-product catalogue, details and quote bag; admin editing, uploads and analytics remain disabled until configured. No writes are accepted in catalogue-only mode. Verify the public storefront before promotion, and finish the durable services and secure identity before testing admin access. Test on a protected preview/staging URL before promoting the new project. Set `APP_ORIGIN` and the Google callback for that exact URL.
 9. Open `/admin/` and click **Sign in with Google** using `ADMIN_OWNER_EMAIL`; the owner can grant staff access in Team access. Check product editing, hiding, uploads, content preview and saves, analytics, and WhatsApp links before launch.
 
 ### Environment variables

@@ -43,3 +43,25 @@ test('Vercel HTTP bridge serves catalogue and authenticated admin only',async()=
   assert.equal((await get(url)).status,404);assert.equal((await get(url,{headers:{cookie}})).status,200);
  }finally{await new Promise(r=>server.close(r));sql.close();}
 });
+
+test('zero-credential Vercel deployment: full public storefront; no writes or impersonation',async()=>{
+ const {createEnvironment}=await import('../src/index.js');
+ const env=createEnvironment({});
+ assert.equal(env.CATALOG_ONLY,true);
+ assert.equal(createEnvironment({TURSO_DATABASE_URL:'libsql://example.turso.io'}).CATALOG_ONLY,true);
+ const app=createApp({environment:()=>env});
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ try{
+  const origin='http://127.0.0.1:'+server.address().port,httpsOrigin=origin.replace('http:','https:'),get=(path,opts)=>fetch(origin+path,opts);
+  const home=await get('/');assert.equal(home.status,200);assert((await home.text()).includes('Make your<br>ideas <em>stand out.</em>'));
+  const shop=await get('/product/');assert.equal(shop.status,200);assert.equal(((await shop.text()).match(/class="shop-card"/g)||[]).length,18);
+  for(let id=1;id<=18;id++){const p=await get('/product/'+id+'/');assert.equal(p.status,200);const html=await p.text();assert(html.includes('wa.me/919928006520')&&html.includes('Add to quote bag'));}
+  assert.equal((await get('/cart/')).status,200);const catalog=await get('/assets/catalog-data.js');assert.equal(catalog.status,200);assert((await catalog.text()).includes('VP_PRODUCTS'));
+  for(const path of ['/assets/base.css','/assets/store.js','/assets/flex.webp'])assert.equal((await get(path)).status,200);
+  const admin=await get('/admin/',{headers:{cookie:'__Host-vp_session='+session,'oai-authenticated-user-email':'owner@gmail.com'}});assert.equal(admin.status,503);assert((await admin.text()).includes('Admin setup pending'));
+  assert.equal((await get('/api/admin/bootstrap')).status,503);assert.equal((await get('/api/admin/products',{method:'POST',headers:{origin:httpsOrigin,'content-type':'application/json'},body:'{}'})).status,503);
+  assert.equal((await get('/auth/login')).status,503);
+  const event=await get('/api/analytics/event',{method:'POST',headers:{origin:httpsOrigin,'content-type':'application/json'},body:JSON.stringify({type:'home_view'})});assert.equal(event.status,200);assert.deepEqual(await event.json(),{ok:true,recorded:false});
+  assert.equal((await get('/media/00000000-0000-0000-0000-000000000000.webp')).status,404);
+ }finally{await new Promise(r=>server.close(r));}
+});
