@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build",
+  "buildCommand": "node scripts/migrate.mjs --if-configured && npm run build",
   "git": {
     "deploymentEnabled": {
       "vidhan-store-v8": false,
