@@ -91,3 +91,48 @@ dialog{border:0;border-radius:14px;background:white;color:#1b344c;width:min(90vw
 .cms-announcement{display:block;text-align:center;background:#f4ce58;color:#132d47;padding:9px 20px;font-size:14px;font-weight:800;overflow-wrap:anywhere}.cms-announcement:hover{background:#ffdf78;text-decoration:underline}
 .cms-promotion{padding:28px 0 14px;background:#f3f6fb}.cms-promo-inner{display:flex;align-items:center;gap:26px;border-radius:12px;background:#dfeaf8;padding:30px 36px;min-height:175px}.cms-promo-inner>div{flex:1;min-width:0}.cms-promo-inner small{font-weight:800;font-size:12px;letter-spacing:1.25px;color:#35698e}.cms-promo-inner h2{font-size:clamp(28px,3vw,42px);line-height:1.08;letter-spacing:-.8px;margin:7px 0 9px;color:#182d46;overflow-wrap:anywhere}.cms-promo-inner p{margin:0 0 15px;color:#46617a;white-space:pre-line;font-size:16px}.cms-promo-inner img{width:44%;max-height:270px;object-fit:contain;border-radius:8px;background:#fff}
 @media(max-width:680px){.cms-announcement{font-size:13px;padding:8px 12px}.cms-promotion{padding:15px 0 8px}.cms-promo-inner{flex-direction:column;align-items:stretch;padding:20px;gap:17px}.cms-promo-inner img{width:100%;max-height:230px}.cms-promo-inner p{font-size:15px}}
+
+/* Immersive catalogue tiles (selected design C).
+   Scoped to home and shop grids; detail, cart and admin views are untouched.
+   All actions stay visible on touch screens and have their original URLs. */
+.product-grid,.shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-count:auto;gap:16px}
+.product-grid .product-card,.shop-grid .shop-card{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;
+ margin:0;width:auto;min-width:0;min-height:300px;aspect-ratio:1.12;
+ border:0;border-radius:12px;overflow:hidden;background:#142f48;box-shadow:none;translate:none
+}
+.product-grid .product-card[hidden],.shop-grid .shop-card[hidden]{display:none!important}
+.product-grid .home-product-image,.shop-grid .card-image{position:absolute;inset:0;width:100%;height:100%;border-radius:0;background:#142f48}
+.product-grid .product-card img,.shop-grid .card-image img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0;box-shadow:none;transition:transform .25s ease}
+.product-grid .product-card:hover img,.product-grid .home-product-image:hover img,.shop-grid .card-image:hover img{filter:none;transform:scale(1.035)}
+.product-grid .product-info,.shop-grid .shop-card-info{
+ position:relative;z-index:1;margin-top:auto;padding:48px 17px 16px;
+ background:linear-gradient(transparent,#11283beb 30%,#11283b);color:#fff;pointer-events:none
+}
+.product-grid .product-info h3,.shop-grid .shop-card-info h3{font-size:20px;color:#fff;text-shadow:0 1px 4px #122638;margin:3px 0 6px;line-height:1.2}
+.product-grid .product-kind,.shop-grid .product-kind{color:#deebf6;text-shadow:0 1px 4px #122638}
+.shop-grid .quote-label{color:#fff;text-shadow:0 1px 4px #122638}
+.product-grid .product-info a,.shop-grid .shop-card-info a{pointer-events:auto}
+.product-grid .product-info .home-product-title{padding:0!important;background:transparent!important;color:inherit!important;border:0!important;border-radius:0!important;font-weight:inherit!important;line-height:inherit!important}
+.product-grid .product-info .home-product-title:hover,.shop-grid .shop-card-info h3 a:hover{text-decoration:underline}
+.product-grid .product-info>a,.shop-grid .card-actions a{display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;min-height:38px;border-radius:6px;font-size:14px;font-weight:700;line-height:1.25;gap:6px;white-space:nowrap}
+.product-grid .product-info>.home-view,.shop-grid .view-product{background:#fff;color:#153c60;border:1px solid #fff;margin:0 4px 0 0}
+.product-grid .product-info>.home-view:hover,.shop-grid .view-product:hover{background:#dbeafa;color:#153c60;border-color:#dbeafa}
+.product-grid .product-info>a:not(.home-view),.shop-grid .quick-wa{color:#fff;background:transparent;border:1px solid transparent;padding-left:7px}
+.product-grid .product-info>a:not(.home-view):hover,.shop-grid .quick-wa:hover{background:#ffffff20;color:#fff;text-decoration:underline}
+.product-grid .home-product-image:focus-visible,.shop-grid .card-image:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+.product-grid .product-info a:focus-visible,.shop-grid .shop-card-info a:focus-visible{outline:3px solid #9ed2ff;outline-offset:2px}
+@media(max-width:950px){.product-grid,.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){
+ .product-grid,.shop-grid{gap:10px}
+ .product-grid .product-card,.shop-grid .shop-card{aspect-ratio:.72;min-height:245px}
+ .product-grid .product-info,.shop-grid .shop-card-info{padding:38px 10px 10px}
+ .product-grid .product-info h3,.shop-grid .shop-card-info h3{font-size:17px}
+ .product-grid .product-info>a,.shop-grid .card-actions a{font-size:13px;padding:6px 8px;min-height:37px}
+ .shop-grid .card-actions{gap:4px 6px}
+}
+@media(max-width:365px){
+ .product-grid,.shop-grid{grid-template-columns:1fr}
+ .product-grid .product-card,.shop-grid .shop-card{aspect-ratio:1.2;min-height:250px}
+}
+@media(prefers-reduced-motion:reduce){.product-grid .product-card img,.shop-grid .shop-card img{transition:none!important}}

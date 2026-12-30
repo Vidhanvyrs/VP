@@ -30,6 +30,17 @@ assert.equal((await call('/api/admin/products',{method:'POST',user:customer,body
 assert.equal((await call('/api/admin/products',{method:'POST',user:owner,body:{},otherOrigin:'https://evil.example'})).status,403);
 assert.equal((await call('/product/18')).status,200);
 let shop=await (await call('/product/')).text();assert.equal((shop.match(/class="shop-card"/g)||[]).length,18);
+// Both catalogue grids use the selected Immersive Tiles CSS, not stale cached
+// styling, and every product retains its native product and WhatsApp links.
+for(const page of [home,shop]){
+ const match=page.match(/\/assets\/store[.][a-f0-9]{12}[.]css/);
+ assert(match,'Version-matched catalogue stylesheet missing');
+ const stylesheet=await call(match[0]);assert.equal(stylesheet.status,200);
+ const css=await stylesheet.text();assert.equal(css,readFileSync('web/assets/store.css','utf8'));assert(css.includes('Immersive catalogue tiles'));
+ for(let id=1;id<=18;id++)assert(page.includes('href="/product/'+id+'/"'));
+ assert((page.match(/href="https:\/\/wa[.]me\/919928006520[?]/g)||[]).length>=18);
+}
+
 const form=new FormData();form.append('image',new Blob([readFileSync('web/assets/vp-logo.png')],{type:'image/png'}),'photo.png');
 const uploaded=await call('/api/admin/upload',{method:'POST',user:owner,body:form});assert.equal(uploaded.status,201);const media=(await uploaded.json()).url;
 assert.equal((await call(media)).status,404);assert.equal((await call(media,{user:owner})).status,200);
